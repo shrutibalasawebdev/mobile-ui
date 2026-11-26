@@ -685,6 +685,14 @@ object ScrollViewRenderer {
             // bottom and then jump.
             val stickBottom = autoScrollRequest(node) < 0 &&
                 node.props.getString("scroll_anchor", "") == "bottom"
+            // Bottom-anchored (chat) content that's shorter than the viewport
+            // rests at the bottom edge, just above the composer, instead of
+            // floating at the top. Taller content is unaffected: the
+            // arrangement only places items when they don't fill the list.
+            val verticalArrangement = Arrangement.spacedBy(
+                gap,
+                if (stickBottom) Alignment.Bottom else Alignment.Top,
+            )
             val listState = rememberLazyListState()
             val didInitialScroll = remember { mutableStateOf(false) }
             val contentSignal = if (stickBottom) totalDescendants(node) else 0
@@ -744,7 +752,7 @@ object ScrollViewRenderer {
                     val viewport = maxHeight.takeIf { it.value.isFinite() && it.value > 0f }
                     LazyColumn(
                         state = listState,
-                        verticalArrangement = Arrangement.spacedBy(gap),
+                        verticalArrangement = verticalArrangement,
                     ) {
                         items(node.children, key = { it.id }) { child ->
                             val layout = child.layout
@@ -789,7 +797,7 @@ object ScrollViewRenderer {
                 LazyColumn(
                     modifier = modifier,
                     state = listState,
-                    verticalArrangement = Arrangement.spacedBy(gap),
+                    verticalArrangement = verticalArrangement,
                 ) {
                     items(node.children, key = { it.id }) { child ->
                         ScrollRow(animateRows) { NodeView(node = child) }

@@ -120,7 +120,7 @@ struct NativeUIScrollViewRenderer: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .modifier(ScrollViewBackgroundModifier(node: node))
-        } else if hasFillHeightChild {
+        } else if hasFillHeightChild || stickBottom {
             // A `fill` / `h-full` child asked to be at least as tall as the
             // VIEWPORT — the "short screen centred, still scrolls when the
             // keyboard appears" pattern. Nothing inside a ScrollView knows the
@@ -128,7 +128,10 @@ struct NativeUIScrollViewRenderer: View {
             // GeometryReader outside it measures the viewport and the height is
             // handed to the child as a MINIMUM.
             //
-            // Only taken when a child actually asks: GeometryReader is greedy —
+            // A bottom-anchored view needs the same measurement, so that short
+            // content can rest at the bottom edge (see `verticalScroll`).
+            //
+            // Only taken when it's needed: GeometryReader is greedy —
             // it claims all offered space and reports it — so wrapping every
             // scroll view in one would change how content-sized scroll views
             // measure. Gating keeps the common path byte-for-byte unchanged.
@@ -163,11 +166,13 @@ struct NativeUIScrollViewRenderer: View {
 
     /// The standard vertical scroll body.
     ///
-    /// `viewportHeight` is non-nil only when a `fill`-height child is present;
-    /// it becomes that child's minimum height so `justify-center` has space to
-    /// distribute. It is a MINIMUM, not an exact height: content taller than
-    /// the viewport must still grow and scroll, which is also what CSS
-    /// `min-height: 100%` does.
+    /// `viewportHeight` is non-nil only when a `fill`-height child is present
+    /// or the view is bottom-anchored. A `fill` child takes it as its minimum
+    /// height so `justify-center` has space to distribute; a bottom-anchored
+    /// view takes it as the content's minimum height, aligned to the bottom.
+    /// It is a MINIMUM, not an exact height: content taller than the viewport
+    /// must still grow and scroll, which is also what CSS `min-height: 100%`
+    /// does.
     @ViewBuilder
     private func verticalScroll(
         showsIndicators: Bool,
@@ -237,7 +242,15 @@ struct NativeUIScrollViewRenderer: View {
                             .onDisappear { atBottom = false }
                     }
                 }
-                .frame(maxWidth: .infinity)
+                // Bottom-anchored (chat) content is at least as tall as the
+                // viewport and sits at its bottom edge, so a short
+                // conversation rests just above the composer instead of
+                // floating at the top. Taller content is unaffected.
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: stickBottom ? viewportHeight : nil,
+                    alignment: .bottom
+                )
             }
             .scrollDismissesKeyboard(.interactively)
             .modifier(ScrollViewBackgroundModifier(node: node))
